@@ -1,0 +1,168 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17132e">
+<title>واژینو | بازی کلمات</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(145deg,#17132e,#28204c);color:white;font-family:Tahoma,Arial;min-height:100vh;text-align:center}
+header{padding:25px 12px 10px}
+h1{font-size:38px;margin:8px;color:#ffd76a;text-shadow:0 3px 15px #0006}
+.sub{color:#c8c0e8;font-size:13px}
+.stats{display:flex;justify-content:center;gap:12px;margin:15px}
+.stat{background:#ffffff16;border:1px solid #ffffff25;padding:10px 16px;border-radius:15px}
+main{max-width:440px;margin:auto;padding:12px}
+.panel{background:#ffffff12;border:1px solid #ffffff22;border-radius:22px;padding:18px;margin:12px 0}
+h2{font-size:19px;margin:5px}
+#progress{color:#ffd76a;margin:12px}
+.answers{display:flex;flex-direction:column;gap:10px;margin:18px 0}
+.answer{background:#ffffff13;border:1px solid #ffffff25;border-radius:13px;padding:13px;min-height:48px;font-size:19px;letter-spacing:4px}
+.answer.done{background:#176c55;border-color:#49d5a5}
+.wheel{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:20px auto;max-width:320px}
+.letter{width:62px;height:62px;border:0;border-radius:50%;background:linear-gradient(145deg,#ffe28a,#eaa934);color:#35234b;font-size:25px;font-weight:bold;box-shadow:0 5px 0 #9c6820;touch-action:manipulation}
+.letter:active{transform:translateY(3px);box-shadow:0 2px 0 #9c6820}
+.current{font-size:25px;min-height:38px;color:#ffe28a;letter-spacing:5px;margin:10px}
+button.action{border:0;border-radius:13px;padding:12px 18px;margin:5px;font-size:15px;font-weight:bold;background:#8b6cf0;color:white}
+button.secondary{background:#ffffff20}
+button:disabled{opacity:.5}
+#message{min-height:25px;color:#ffd76a;font-size:14px}
+footer{padding:18px;color:#b8afd6;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+<div class="sub">بازی جذاب پیدا کردن کلمه</div>
+<h1>✨ واژینو ✨</h1>
+<div class="sub">اثری از سبحان محمدی</div>
+</header>
+<div class="stats">
+<div class="stat">🪙 سکه: <b id="coins">100</b></div>
+<div class="stat">⭐ مرحله: <b id="level">1</b> از 26</div>
+</div>
+<main>
+<section class="panel">
+<h2 id="stageTitle">مرحله ۱</h2>
+<div id="progress">سه کلمه را پیدا کن!</div>
+<div class="answers" id="answers"></div>
+<div class="current" id="current"></div>
+<div class="wheel" id="wheel"></div>
+<div id="message">حروف را انتخاب کن و کلمه بساز.</div>
+<button class="action" onclick="checkWord()">بررسی کلمه</button>
+<button class="action secondary" onclick="clearWord()">پاک کردن</button>
+<button class="action secondary" onclick="hint()">💡 راهنما (۲۰ سکه)</button>
+</section>
+<button class="action" id="next" onclick="nextLevel()" hidden>مرحله بعدی ←</button>
+</main>
+<footer>واژینو | ساخته شده با عشق ❤️</footer>
+<script>
+const stages=[
+["آب","باد","باران"],
+["کتاب","درخت","گل"],
+["خانه","پنجره","دیوار"],
+["مادر","پدر","خواهر"],
+["خورشید","ماه","ستاره"],
+["مدرسه","دفتر","مداد"],
+["دریا","ساحل","موج"],
+["پرنده","عقاب","کبوتر"],
+["جنگل","برگ","ریشه"],
+["بهار","تابستان","پاییز"],
+["زمستان","برف","باران"],
+["آسمان","ابر","رنگین‌کمان"],
+["دوستی","مهربانی","لبخند"],
+["فوتبال","توپ","دروازه"],
+["کوهستان","رودخانه","چشمه"],
+["ماشین","قطار","هواپیما"],
+["پروانه","زنبور","سنجاقک"],
+["ایران","تهران","اردبیل"],
+["الماس","طلا","نقره"],
+["شجاعت","تلاش","پیروزی"],
+["کتابخانه","دانشمند","آزمایشگاه"],
+["کهکشان","سیاره","ستاره"],
+["ماجراجویی","اکتشاف","سفر"],
+["هوشمندی","خلاقیت","نبوغ"],
+["قهرمان","افتخار","موفقیت"],
+["سبحان","سازنده","قهرمان"]
+];
+let stage=0,coins=100,found=[],selected="";
+const $=id=>document.getElementById(id);
+function lettersFor(words){
+ let counts={};
+ words.forEach(w=>{
+  let c={};
+  [...w].forEach(x=>c[x]=(c[x]||0)+1);
+  Object.keys(c).forEach(x=>counts[x]=Math.max(counts[x]||0,c[x]));
+ });
+ return Object.entries(counts).flatMap(([x,n])=>Array(n).fill(x));
+}
+function shuffle(a){
+ for(let i=a.length-1;i>0;i--){
+  let j=Math.floor(Math.random()*(i+1));
+  [a[i],a[j]]=[a[j],a[i]];
+ }
+ return a;
+}
+function render(){
+ $("level").textContent=stage+1;
+ $("coins").textContent=coins;
+ $("stageTitle").textContent="مرحله "+(stage+1);
+ $("progress").textContent=found.length+" از 3 کلمه پیدا شده";
+ $("answers").innerHTML=stages[stage].map(w=>
+  `<div class="answer ${found.includes(w)?"done":""}">${found.includes(w)? "✓ "+w:"ـ ـ ـ ـ ـ"}</div>`
+ ).join("");
+ $("wheel").innerHTML=shuffle(lettersFor(stages[stage])).map((x,i)=>
+  `<button class="letter" onclick="addLetter('${x}')">${x}</button>`
+ ).join("");
+ $("current").textContent=selected;
+ $("next").hidden=found.length!==3;
+ $("message").textContent=found.length===3?"آفرین! مرحله رو کامل کردی 🎉":"حروف را انتخاب کن و کلمه بساز.";
+}
+function addLetter(x){
+ if(found.length===3)return;
+ selected+=x;
+ $("current").textContent=selected;
+}
+function clearWord(){
+ selected="";
+ $("current").textContent="";
+}
+function checkWord(){
+ if(!selected)return;
+ if(stages[stage].includes(selected)&&!found.includes(selected)){
+  found.push(selected);
+  coins+=10;
+  clearWord();
+  render();
+ }else{
+  $("message").textContent="این کلمه درست نیست؛ دوباره تلاش کن!";
+ }
+}
+function hint(){
+ if(coins<20){$("message").textContent="سکه کافی نداری!";return}
+ let word=stages[stage].find(w=>!found.includes(w));
+ if(!word)return;
+ coins-=20;
+ $("message").textContent="راهنما: حرف اول کلمه «"+word[0]+"» است.";
+ $("coins").textContent=coins;
+}
+function nextLevel(){
+ if(found.length!==3)return;
+ if(stage===25){
+  $("stageTitle").textContent="🏆 پایان واژینو!";
+  $("progress").textContent="تو قهرمان واژینو شدی!";
+  $("answers").innerHTML="<h2>تبریک به تو! 🎉</h2>";
+  $("wheel").innerHTML="";
+  $("next").hidden=true;
+  return;
+ }
+ stage++;
+ found=[];
+ selected="";
+ render();
+}
+render();
+</script>
+</body>
+</html>
